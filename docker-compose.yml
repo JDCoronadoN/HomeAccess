@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+
+  db:
+    image: pgvector/pgvector:pg15
+    container_name: postgres_db
+    restart: always
+    command: postgres -c listen_addresses='*'
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "5432:5432"
+    volumes:
+      - /media/nextcloud_data/Home_Access/data:/var/lib/postgresql/data
+      - /media/nextcloud_data/Home_Access/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - red-servidor
+
+  postgrest:
+    image: postgrest/postgrest:v12.0.0
+    container_name: postgrest_api
+    restart: always
+    ports:
+      - "8182:3000"
+    environment:
+      PGRST_DB_URI: "postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}"
+      PGRST_DB_SCHEMA: "public"
+      PGRST_DB_ANON_ROLE: "postgres"
+      PGRST_JWT_SECRET: ${JWT_SECRET}
+    depends_on:
+      - db
+    networks:
+      - red-servidor
+
+  face-api:
+    build:
+      context: /media/nextcloud_data/face-api
+      dockerfile: Dockerfile
+    container_name: face-api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres_db:5432/${POSTGRES_DB}"
+      JWT_SECRET: ${JWT_SECRET}
+      SIMILARITY_THRESHOLD: "0.75"
+      ACCESS_TOKEN_EXPIRE_MINUTES: "10080"
+      WAHA_URL: ${WAHA_URL}
+      WAHA_API_KEY: ${WAHA_API_KEY}
+      WAHA_SESSION: ${WAHA_SESSION}
+      NOTIF_INTERVALO: "5"
+      NOTIF_MAX_INTENTOS: "5"
+    volumes:
+      - /media/nextcloud_data/face-api/app:/code/app
+    networks:
+      - red-servidor
+
+networks:
+  red-servidor:
+    external: true
